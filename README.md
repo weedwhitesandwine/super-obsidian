@@ -105,10 +105,40 @@ The useful part is that the Private Cloud stores everything as **ordinary files*
 
 So the script only has to watch `Note/Daily` in that folder. It mounts it **read only**, so it can't damage the notebooks.
 
-Things I ran into setting it up:
+### If you have a NAS
 
-- If you put it behind a reverse proxy (I use Caddy) and want to view notes on its web page, the proxy has to pass `X-Forwarded-Port` and `X-Forwarded-Host`. Without them, pages hang on "Converting".
-- If the NAS reboots, the service can start before its database is ready and then never opens the sync port. The tablet then just says "Network connection failure". I fixed it by making the service wait for MariaDB and Redis before it starts (the image comes with a `wait-for-it.sh` script).
+This is how mine runs: the Private Cloud and this script both run in Docker on the NAS, so the notebooks never have to go anywhere else. Ratta's guide covers installing the Private Cloud. These are the things that held me up, and the guide doesn't mention them.
+
+**1. Find the folder your notebooks land in.** Open the Private Cloud's compose file and find the volume line that ends in `:/home/supernote/data`. The folder on the left of the colon is where the files go. Your daily notebooks are in `<that folder>/<your account email>/Supernote/Note/Daily`, and that's the path for `NOTES`. I pointed mine at a folder in my NAS's Documents share, so the notebooks are easy to get at and Syncthing copies them to my computers as well. That part is optional.
+
+**2. Make it survive a reboot.** When the NAS starts, Docker starts every container at once. The Private Cloud service can come up before its database is ready, and then it stays half-working: it runs, but it never opens its sync port, so the tablet just says "Network connection failure" until you restart it. The image ships with a `wait-for-it.sh` script, so make the service wait for MariaDB and Redis first. Add this to the service in the Private Cloud's compose file:
+
+```yaml
+  supernote-service:
+    # ...the rest as in Ratta's file...
+    entrypoint: ["bash", "-c", "/home/supernote/wait-for-it.sh mariadb:3306 -t 0 && /home/supernote/wait-for-it.sh redis:6379 -t 0 && sleep 5 && exec docker-entrypoint.sh"]
+```
+
+`mariadb` and `redis` must match the service names in your compose file. To test it, stop all the Private Cloud containers and start them all at once (`docker compose down && docker compose up -d`). The tablet should sync again within about 20 seconds.
+
+**3. Set up email before you sign up.** You make your account on the Private Cloud's web page, and it emails you a code. That means it needs a way to send mail. Fill in its email settings with any SMTP account you have: your mail provider's SMTP server and port, plus an app password or SMTP token (Gmail, Fastmail and Proton all offer these).
+
+**4. "Permission denied" on a UGREEN NAS.** On UGOS, folders you create over SSH pick up access rules that stop the MariaDB and Redis containers reading their own data folders, even when the folders look wide open. Other NAS systems with their own access rules might do the same. Two fixes:
+
+- Make those folders from inside a container, which runs as root, instead of over SSH. Run this from the Private Cloud's folder, with the folder names your compose file uses:
+  ```sh
+  docker run --rm -v "$PWD/sndata:/x" alpine sh -c 'mkdir -p /x/db_data /x/redis_data && chmod 777 /x/db_data /x/redis_data'
+  ```
+- The same problem can stop MariaDB loading Ratta's database setup file the first time it starts, so the database comes up empty and the service fails. Load the file by hand:
+  ```sh
+  docker exec -i <mariadb container name> mariadb -u root -p<root password> <database name> < supernotedb.sql
+  ```
+
+**5. Let the tablet reach the NAS.** If your tablet is on a separate guest or IoT Wi-Fi, allow it through to the NAS on the Private Cloud's port. Otherwise it can't sync.
+
+**6. Behind a reverse proxy?** If you put it behind one (I use Caddy) and want to view notes on its web page, the proxy has to pass `X-Forwarded-Port` and `X-Forwarded-Host`. Without them, pages hang on "Converting". The tablet syncs fine either way.
+
+Then run this repo's script on the same NAS, as in [Set it up yourself](#set-it-up-yourself). Mount the Daily folder from step 1 as `NOTES` (read only) and the vault as `VAULT`.
 
 ### Other ways to get the notebooks off the tablet
 
@@ -220,7 +250,7 @@ My vault's main copy is on the NAS, and Syncthing keeps it in step with my lapto
 | 2 | A day's notes land on the wrong date | The notebook's name has no date, so the file's change date was used. Name it with the date, or keep the tablet's default timestamp name. |
 | 3 | Sync conflicts on the tablet | The same notebook was changed on two tablets between syncs. That's the Supernote sync, not the script. Use one notebook per day per tablet, or let one tablet sync before writing on the other. |
 | 4 | My typing in the daily note vanished | It shouldn't, as long as it's outside the markers. Anything typed **inside** the block is replaced on the next rebuild. |
-| 5 | Nothing happens after a NAS restart | Check the Private Cloud actually came back. The tablet shows "Sync failed" if it didn't (see the start-order fix above). |
+| 5 | Nothing happens after a NAS restart | Check the Private Cloud actually came back. The tablet shows "Sync failed" if it didn't (see [If you have a NAS](#if-you-have-a-nas), point 2). |
 
 # Set it up yourself
 
