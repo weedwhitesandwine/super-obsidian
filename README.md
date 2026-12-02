@@ -4,17 +4,34 @@ I handwrite my daily notes on a Supernote (a Manta and a Nomad). A few seconds a
 
 This page explains how it works. The first part is the overview. The rest is the detail, if you want to build the same thing. The script is in this repo too, ready to use: see [Set it up yourself](#set-it-up-yourself).
 
+## Two ways to set it up
+
+The work is done by one small script in this repo. All it needs is a folder of your Supernote notebooks that stays up to date. There are two ways to get that folder.
+
+**The simple way (start here):** Dropbox and a computer you already have.
+
+1. On the tablet, switch on its built-in **Dropbox** sync.
+2. On a computer that's usually on, install the Dropbox app, so your notebooks appear in an ordinary folder.
+3. Run the script on that computer, pointed at that folder and your Obsidian vault.
+
+There's no server, no Docker and nothing to host. The catch is that your daily notes only update while that computer is on and awake. If it's off, they catch up when it's back on. *I haven't run this route myself, but the script doesn't care where the files come from.*
+
+**The self-hosted way (what I do):** Supernote's own Private Cloud on a home NAS, with the script running beside it. Nothing goes through the internet and the notes update day and night. It's a lot more to set up, though: several Docker containers, a database and an email account for sign-up. It's only worth it if you already run a NAS or home server and want your notes kept off other people's clouds. [The short version](#the-short-version) below describes my setup.
+
 ## Quickest way: let your AI agent do it
 
 If you use an AI coding agent (Claude Code, Codex, Cursor and so on), you don't need to read the rest of this page. Open the agent on the machine that will run the script and paste this:
 
-> Set up https://github.com/weedwhitesandwine/super-obsidian for me. Read its README first. Ask me where my Obsidian vault is, how my Supernote notebooks get onto this machine, how my daily notes are named, my time zone and whether I want weather. Then test it on a copy of a few notebooks in a throwaway vault, show me the result, and only then point it at my real vault and leave it running.
+> Set up https://github.com/weedwhitesandwine/super-obsidian for me. Read its README first. Unless I already run a NAS or home server, use the simple Dropbox way. Ask me where my Obsidian vault is, how my Supernote notebooks get onto this machine, how my daily notes are named, my time zone and whether I want weather. Then test it on a copy of a few notebooks in a throwaway vault, show me the result, and only then point it at my real vault and leave it running.
 
 The README has everything the agent needs: every setting, the template placeholders, and which part of the code to change for anything unusual. What it can't do for you is the tablet side: making the `Daily` folder and creating your notebooks with real-time recognition switched on (see [section 1](#1-the-notebooks-on-the-tablet)).
 
 ---
 
 ## The short version
+
+This is my own setup, the self-hosted way.
+
 
 1. **On the tablet** I write in an ordinary notebook in a folder called `Daily`. I make it a *real-time recognition* notebook, so the tablet turns my handwriting into text as I write and saves that text inside the `.note` file.
 2. **The tablet syncs** to Supernote's **Private Cloud**, Ratta's own self-hosted sync server, running in Docker on my home NAS. On the NAS disk, the notebooks are ordinary `.note` files.
@@ -64,12 +81,12 @@ ___
 
 ## What you need
 
-| # | Thing | What I use | Notes |
+| # | Thing | The simple way | The self-hosted way (mine) |
 |---|---|---|---|
-| 1 | A Supernote | Manta (A5 X2) and Nomad (A6 X2), firmware 3.31 | Both work. I've only tested these two. |
-| 2 | Somewhere the `.note` files land as real files, on a machine that's always on | Supernote Private Cloud in Docker on a NAS | Private Cloud needs firmware 3.25 or newer. See [Other ways to get the files](#other-ways-to-get-the-notebooks-off-the-tablet). |
-| 3 | Something to run a small Python script all the time | Docker on the same NAS | Any always-on Linux box, Raspberry Pi or Mac works. It only needs Python 3 and Pillow. |
-| 4 | The vault on that same machine, kept in sync with your devices | Syncthing | If you use Obsidian Sync instead, see [Getting the vault to Obsidian](#5-getting-the-vault-to-obsidian). |
+| 1 | A Supernote with real-time recognition notebooks | any recent model | Manta (A5 X2) and Nomad (A6 X2), firmware 3.31, the only two I've tested |
+| 2 | The notebooks as ordinary files | Dropbox sync on the tablet + the Dropbox app on a computer | Supernote Private Cloud in Docker on a NAS (needs firmware 3.25 or newer) |
+| 3 | Somewhere to run the script | that same computer (Python 3 and Pillow) | Docker on the same NAS |
+| 4 | Your Obsidian vault on that machine | where it already is: Obsidian Sync, iCloud and Syncthing all work | on the NAS, copied to my devices by Syncthing |
 
 ---
 
@@ -85,7 +102,17 @@ ___
 
 > **Tip:** recognition finishes in the background. If a page syncs before recognition has finished, the note gets the picture but no text yet. Closing the notebook lets recognition finish, and the next sync brings the text, after which the block is rebuilt automatically.
 
-## 2. Getting the `.note` files onto the server
+## 2. Getting the `.note` files off the tablet
+
+### The simple way: Dropbox
+
+1. On the tablet, open the sync settings, choose **Dropbox** and sign in. Turn on automatic sync if you want it to sync by itself. Otherwise tap sync when you've finished writing.
+2. On the computer, install the Dropbox app and sign in with the same account. Your notebooks appear in a Supernote folder inside your Dropbox folder. Look for the one with `Note/Daily` in it: that's the folder to give the script as `NOTES`.
+3. Keep Dropbox set to keep those files **on the computer**, not "online only". The script needs the real files.
+
+Google Drive and OneDrive should work the same way on Windows and Mac. On Linux use Dropbox, because Google Drive and OneDrive have no official Linux apps.
+
+### The self-hosted way: Supernote Private Cloud
 
 I use **Supernote Private Cloud**, Ratta's official self-hosted version of their sync server. It's a Docker stack (the service itself, MariaDB, Redis and a converter) with an install guide on Supernote's site: <https://ib.supernote.com/private-cloud/>. Once it's running, on the tablet go to **Settings → Security & Privacy → Private Cloud**, enter your server's address, and the tablet syncs to it like it would to Supernote Cloud.
 
@@ -140,11 +167,10 @@ This is how mine runs: the Private Cloud and this script both run in Docker on t
 
 Then run this repo's script on the same NAS, as in [Set it up yourself](#set-it-up-yourself). Mount the Daily folder from step 1 as `NOTES` (read only) and the vault as `VAULT`.
 
-### Other ways to get the notebooks off the tablet
+### Other ways
 
-I haven't tested these with this script, but the script doesn't care how the files arrive. It only needs a folder of `.note` files that stays up to date:
+The script only needs a folder of `.note` files that stays up to date, so anything that gives you one works.
 
-- **Dropbox / Google Drive / OneDrive sync** (built into the tablet). Run the provider's desktop sync client on an always-on computer and point the script at the synced `Note/Daily` folder.
 - **Supernote Cloud** has no desktop sync folder on Linux, so it's harder to use for this.
 - **No server at all:** the community [Supernote plugin for Obsidian](https://github.com/philips/supernote-obsidian-plugin) can import and view `.note` files inside Obsidian. It's a different approach (you trigger it inside Obsidian), but it's much less setup.
 
@@ -236,11 +262,10 @@ The log shows one line per day it updates:
 
 ## 5. Getting the vault to Obsidian
 
-My vault's main copy is on the NAS, and Syncthing keeps it in step with my laptop, desktop and both tablets. The script writes into the NAS copy, Syncthing passes the change on, and Obsidian on each device reloads the note.
+The script writes into the vault on the machine it runs on. Whatever already syncs that vault carries the note to your other devices.
 
-- **Syncthing (or any file sync):** just point the script at the folder that gets synced.
-- **Obsidian Sync:** Obsidian Sync only runs inside the Obsidian app, so the script would have to write into the vault on a computer that always has Obsidian open. It's simpler to run the script on that computer and get the `.note` files there (for example with the Dropbox route above).
-- **iCloud:** it should work if the script runs on a Mac whose iCloud Drive holds the vault. I haven't tried it.
+- **The simple way:** the script runs on your own computer, so it writes into the vault Obsidian already uses. If you use **Obsidian Sync**, it uploads the change the next time Obsidian is open on that computer. **iCloud** and **Syncthing** pick it up by themselves.
+- **The self-hosted way (mine):** the vault's main copy is on the NAS, and Syncthing keeps it in step with my computers and both tablets. The script writes into the NAS copy, Syncthing passes the change on, and Obsidian on each device reloads the note. Obsidian Sync doesn't fit this way, because it only runs inside the Obsidian app and there's no Obsidian on a NAS.
 
 ## Gotchas
 
@@ -254,7 +279,7 @@ My vault's main copy is on the NAS, and Syncthing keeps it in step with my lapto
 
 # Set it up yourself
 
-You need a folder of `.note` files that stays up to date (section 2), on a machine that's always on and can write to your vault (section 5).
+You need a folder of `.note` files that stays up to date ([section 2](#2-getting-the-note-files-off-the-tablet)), on a machine that can write to your vault ([section 5](#5-getting-the-vault-to-obsidian)).
 
 ## Step 1: get the files
 
@@ -263,7 +288,18 @@ git clone https://github.com/weedwhitesandwine/super-obsidian.git
 cd super-obsidian
 ```
 
-## Step 2: tell it where things are
+## Step 2a: the simple way, on your computer
+
+```sh
+python3 -m pip install pillow
+VAULT="$HOME/Obsidian/MyVault" NOTES="$HOME/Dropbox/Supernote/Note/Daily" python3 super_obsidian.py --once
+```
+
+Use your own vault folder and the Dropbox folder from [section 2](#the-simple-way-dropbox). Add any other settings from the table below the same way (`LATITUDE=51.5 LONGITUDE=-0.12 …` in front of `python3`). On Windows, set each one with `set NAME=value` in Command Prompt first. I haven't tried it on Windows.
+
+`--once` does one round and stops. When it does what you want, run it without `--once` and it keeps watching. To have it start by itself when you log in, use a systemd user service on Linux, a launchd agent on a Mac, or Task Scheduler on Windows. Any AI agent can set that up for you.
+
+## Step 2b: the self-hosted way, on a NAS or server with Docker
 
 Open `compose.yaml` and change the two folder paths on the left of the `volumes:` lines:
 
@@ -278,21 +314,12 @@ Then go through the settings in the same file (the table below explains each one
 - set `user:` to a user and group that's allowed to write to your vault (`id` on the machine shows yours);
 - set `LATITUDE`/`LONGITUDE` for the weather line, or delete those two lines if you don't want weather.
 
-## Step 3: start it
+Then start it:
 
 ```sh
 docker compose up -d --build
 docker compose logs -f        # watch it work; Ctrl+C to stop watching
 ```
-
-**Without Docker** it's the same script with the same settings as environment variables:
-
-```sh
-pip install pillow
-VAULT=~/Obsidian/MyVault NOTES=~/Dropbox/Supernote/Note/Daily TZ=Europe/London python3 super_obsidian.py
-```
-
-To keep it running, use a systemd service (Linux), a launchd agent (Mac) or just leave it in `tmux`. `python3 super_obsidian.py --once` does one round and stops, which is handy for testing.
 
 **Try it on a copy first.** Point `VAULT` at an empty test folder and `NOTES` at a copy of a few notebooks, run `--once`, and check what it writes before you let it near your real vault. To make it redo every day from scratch, delete `state.json` (in `./data` with Docker, next to the script otherwise).
 
