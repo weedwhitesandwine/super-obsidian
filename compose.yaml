@@ -1,0 +1,27 @@
+# super-obsidian: Supernote handwriting -> Obsidian daily notes. See the README for every setting.
+services:
+  super-obsidian:
+    build: .
+    container_name: super-obsidian
+    restart: unless-stopped
+    user: "1000:1000"                       # a user:group allowed to write to your vault (run `id` to see yours)
+    environment:
+      - TZ=Europe/London                    # your time zone, so "today" is your today
+      - VAULT=/vault
+      - NOTES=/daily
+      - STATE=/data/state.json
+      - DAILY_FOLDER=Daily                  # your daily notes folder inside the vault
+      - DAILY_NAME=%Y-%m-%d                 # daily note file name (Obsidian's YYYY-MM-DD)
+      - PICS_FOLDER=Assets/Supernote        # where page pictures go
+      - LATITUDE=51.5                       # weather location; delete these two lines for no weather
+      - LONGITUDE=-0.12
+      # - PLACE=London                      # optional name in front of the weather line
+      # - TEMPLATE=Templates/Supernote daily.md   # your own template for new notes (see template.md)
+      # - AUTOLINK=1                        # link the first mention of people and notes
+      # - PEOPLE_FOLDER=People
+      # - LINK_FOLDERS=.,Books
+      # - NO_LINK=YourFirstName
+    volumes:
+      - /path/to/your/vault:/vault
+      - /path/to/Supernote/Note/Daily:/daily:ro
+      - ./data:/data

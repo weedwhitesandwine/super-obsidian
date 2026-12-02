@@ -2,7 +2,7 @@
 
 I handwrite my daily notes on a Supernote (a Manta and a Nomad). A few seconds after the tablet syncs, the handwriting shows up in that day's daily note in Obsidian: first as typed text, then a picture of each page under it. I don't tap anything or run anything on the tablet. I just write and let it sync.
 
-This page explains how it works. The first part is the overview. The rest is the detail, if you want to build the same thing.
+This page explains how it works. The first part is the overview. The rest is the detail, if you want to build the same thing. The script is in this repo too, ready to use: see [Set it up yourself](#set-it-up-yourself).
 
 ---
 
@@ -49,7 +49,7 @@ ___
 
 - Everything **outside** the markers is mine and the script never touches it, so I can type in the same note as well.
 - Every time that day's notebook changes, the block is **rebuilt** from scratch, so the note always matches the tablet.
-- If the day has **no daily note yet**, the script creates one in the same format as my Obsidian daily-note template.
+- If the day has **no daily note yet**, the script creates one from a template.
 - It works with **more than one notebook a day** and **more than one tablet**: each notebook dated that day goes into the block in turn.
 
 ---
@@ -112,7 +112,7 @@ I haven't tested these with this script, but the script doesn't care how the fil
 
 ## 3. The script
 
-It's one Python file of about 450 lines, and its only library is Pillow. Here's what it does each round, every 30 seconds:
+It's one Python file, [`super_obsidian.py`](super_obsidian.py), and its only library is Pillow. Here's what it does each round, every 30 seconds:
 
 ### 3a. Group the notebooks by day
 
@@ -167,17 +167,17 @@ The colour bytes are codes, not grey levels. `0x61` = black, `0x62` = transparen
 
 Handwriting recognition breaks lines wherever your writing reached the edge of the page, so a paragraph comes out as ten short lines. The script joins them back into paragraphs. It keeps a break at a blank line and before anything that looks like a list item (`-`, `•`, `*`, `1.`, `[ ]`). It also drops stray one-character "lines", which are usually a dot or a mark the recogniser read as `-` or `i`.
 
-**Optional extra:** it also links the **first mention** of people and notes in my vault. It does this for people by name (notes in my References folder tagged as people) and for notes whose title is two or more words. A short skip list stops it linking everyday phrases that happen to be note titles. This part is specific to how my vault is organised, so leave it out or adapt it.
+**Optional extra (off unless you switch it on):** it can link the **first mention** of people and notes in your vault. People are the notes in a folder you name, matched by their full name and, when no one else shares it, their first name. Notes are matched by any title of two or more words in the folders you name. A skip list stops it linking your own name or everyday phrases that happen to be note titles. See `AUTOLINK` in the settings below.
 
 ### 3e. Save the pictures
 
-Each page that isn't blank is saved as a greyscale PNG at **half size** in `Assets/Supernote/`, named `Supernote <date> <notebook> p<page>.png`. When it halves the size, it keeps the darkest of every 2 × 2 pixels instead of averaging them, so thin pen strokes don't fade. A Manta page comes out at 960 × 1280 and a Nomad page at 702 × 936. Mine are 5–20 KB each. The note shows them at 500 px wide with `![[name.png|500]]`.
+Each page that isn't blank is saved as a greyscale PNG at **half size** in `Assets/Supernote/` (you can change the folder), named `Supernote <date> <notebook> p<page>.png`. When it halves the size, it keeps the darkest of every 2 × 2 pixels instead of averaging them, so thin pen strokes don't fade. A Manta page comes out at 960 × 1280 and a Nomad page at 702 × 936. Mine are 5–20 KB each. The note shows them at 500 px wide with `![[name.png|500]]` (you can change that too).
 
 ### 3f. Write the block into the daily note
 
 - **If the note already has the markers**, it replaces everything between `<!-- supernote:start -->` and `<!-- supernote:end -->`.
-- **If it doesn't**, it puts the block under the note's `# ` heading (and under my weather line), before the first `___` horizontal rule. If your template is different, change where it looks.
-- **If the note doesn't exist**, it creates one that matches my Templater daily-note template: frontmatter, links to yesterday and tomorrow, the date as the heading, today's weather from [Open-Meteo](https://open-meteo.com/) (free, no key; past days use the historical archive), a moon phase, and a few "on this day in history" items from Wikipedia's free *On this day* feed. It creates the note itself instead of leaving it to Templater, because Templater only runs when you open a note in Obsidian, and a note made by a script on a server would have the template's raw code in it. If you'd rather your notes stayed as Obsidian makes them, have it create just a heading.
+- **If it doesn't** (a note you made yourself), it goes after whatever you've written under the note's first `# ` heading, just before the next horizontal rule (`___`, `---` or `***`). With no rule, it goes at the end of the note.
+- **If the note doesn't exist**, it creates one from a template. The built-in one has links to yesterday and tomorrow, the date as the heading, a weather line from [Open-Meteo](https://open-meteo.com/) (free, no key; past days use the historical archive) with the moon phase, and five "on this day in history" items from Wikipedia's free *On this day* feed. You can give it your own template instead. The script fills in the template itself instead of leaving it to Templater, because Templater only runs when you open a note in Obsidian, and a note made by a script on a server would have the template's raw code in it.
 - It writes to a temporary file and then renames it over the note, so Obsidian and Syncthing never see a half-written note.
 
 ### Things it deliberately doesn't do
@@ -188,38 +188,7 @@ Each page that isn't blank is saved as a greyscale PNG at **half size** in `Asse
 
 ## 4. Running it
 
-My compose file, with my own paths swapped for placeholders:
-
-```yaml
-services:
-  supernotedaily:
-    build: .
-    container_name: supernotedaily
-    restart: unless-stopped
-    user: "1000:100"                      # a user that may write to your vault
-    environment:
-      - TZ=Europe/London                  # your time zone, so "today" is right
-      - VAULT=/vault
-      - NOTES=/daily
-      - STATE=/data/state.json
-      - INTERVAL=30                       # seconds between checks
-      - SETTLE=20                         # notebook untouched this long = sync finished
-      - QUIET=180                         # daily note untouched this long = nobody typing
-    volumes:
-      - /path/to/your/ObsidianVault:/vault
-      - "/path/to/privatecloud/data/you@example.com/Supernote/Note/Daily:/daily:ro"
-      - ./data:/data
-```
-
-```dockerfile
-FROM python:3.12-slim
-RUN pip install --no-cache-dir pillow==11.3.0
-WORKDIR /app
-COPY supernotedaily.py ./
-CMD ["python", "-u", "supernotedaily.py"]
-```
-
-You don't need Docker. `python3 supernotedaily.py` with the same environment variables does the same job, as a systemd service, a launchd agent or just in `tmux`. `python3 supernotedaily.py --once` does one round and exits, which is handy for testing.
+The repo has everything you need: [`super_obsidian.py`](super_obsidian.py), a [`Dockerfile`](Dockerfile), a [`compose.yaml`](compose.yaml) and an example [`template.md`](template.md). The step-by-step is in [Set it up yourself](#set-it-up-yourself) below.
 
 The log shows one line per day it updates:
 
@@ -245,6 +214,107 @@ My vault's main copy is on the NAS, and Syncthing keeps it in step with my lapto
 | 4 | My typing in the daily note vanished | It shouldn't, as long as it's outside the markers. Anything typed **inside** the block is replaced on the next rebuild. |
 | 5 | Nothing happens after a NAS restart | Check the Private Cloud actually came back. The tablet shows "Sync failed" if it didn't (see the start-order fix above). |
 
+# Set it up yourself
+
+You need a folder of `.note` files that stays up to date (section 2), on a machine that's always on and can write to your vault (section 5).
+
+## Step 1: get the files
+
+```sh
+git clone https://github.com/weedwhitesandwine/super-obsidian.git
+cd super-obsidian
+```
+
+## Step 2: tell it where things are
+
+Open `compose.yaml` and change the two folder paths on the left of the `volumes:` lines:
+
+| # | Line | Change it to |
+|---|---|---|
+| 1 | `/path/to/your/vault:/vault` | your Obsidian vault folder on this machine |
+| 2 | `/path/to/Supernote/Note/Daily:/daily:ro` | the folder your daily notebooks sync into. For Private Cloud that's `<data folder>/<your account email>/Supernote/Note/Daily`. |
+
+Then go through the settings in the same file (the table below explains each one). At the very least:
+
+- set `TZ` to your time zone, so "today" is your today;
+- set `user:` to a user and group that's allowed to write to your vault (`id` on the machine shows yours);
+- set `LATITUDE`/`LONGITUDE` for the weather line, or delete those two lines if you don't want weather.
+
+## Step 3: start it
+
+```sh
+docker compose up -d --build
+docker compose logs -f        # watch it work; Ctrl+C to stop watching
+```
+
+**Without Docker** it's the same script with the same settings as environment variables:
+
+```sh
+pip install pillow
+VAULT=~/Obsidian/MyVault NOTES=~/Dropbox/Supernote/Note/Daily TZ=Europe/London python3 super_obsidian.py
+```
+
+To keep it running, use a systemd service (Linux), a launchd agent (Mac) or just leave it in `tmux`. `python3 super_obsidian.py --once` does one round and stops, which is handy for testing.
+
+**Try it on a copy first.** Point `VAULT` at an empty test folder and `NOTES` at a copy of a few notebooks, run `--once`, and check what it writes before you let it near your real vault. To make it redo every day from scratch, delete `state.json` (in `./data` with Docker, next to the script otherwise).
+
+## The settings
+
+Only `VAULT` and `NOTES` are required. Everything else has a default.
+
+| # | Setting | Default | What it does |
+|---|---|---|---|
+| 1 | `VAULT` | (required) | Your Obsidian vault folder. |
+| 2 | `NOTES` | (required) | The folder of daily notebooks. Subfolders are included. Read only is fine. |
+| 3 | `DAILY_FOLDER` | `Daily` | Your daily notes folder, inside the vault. |
+| 4 | `DAILY_NAME` | `%Y-%m-%d` | Daily note file name, in [strftime](https://strftime.org/) codes, without `.md`. Match Obsidian's Daily notes setting: Obsidian's `YYYY-MM-DD` is `%Y-%m-%d`, `DD-MM-YYYY` is `%d-%m-%Y`. Use a `/` for subfolders, for example `%Y/%Y-%m-%d`. |
+| 5 | `TITLE_FORMAT` | `%A, %B %d, %Y` | The heading of a new note (`Wednesday, December 02, 2026`). `%d %B %Y` gives `02 December 2026`. |
+| 6 | `TEMPLATE` | (built in) | Your own template for new notes, as a path inside the vault, for example `Templates/Supernote daily.md`. See below. |
+| 7 | `PICS_FOLDER` | `Assets/Supernote` | Where page pictures go, inside the vault. |
+| 8 | `PICTURE_WIDTH` | `500` | How wide pictures show in the note, in pixels. Empty = full width. |
+| 9 | `LATITUDE`, `LONGITUDE` | (none) | Where the weather comes from, in decimal degrees (London is `51.5`, `-0.12`). Leave them out for no weather. |
+| 10 | `PLACE` | (none) | Optional name in front of the weather line (`London: ☁️ Overcast…`). |
+| 11 | `AUTOLINK` | `0` | `1` switches on the automatic links. |
+| 12 | `PEOPLE_FOLDER` | (none) | For `AUTOLINK`: the folder of your people notes. A note's name comes from a `name:` property in its frontmatter, or else its file name. |
+| 13 | `LINK_FOLDERS` | (none) | For `AUTOLINK`: folders whose note titles get linked, separated by commas. `.` means the top of the vault. Only titles of two or more words are used, so single common words don't turn into links. |
+| 14 | `NO_LINK` | (none) | For `AUTOLINK`: names and titles never to link, separated by commas. Put your own first name here, or every "I" note will link to you. |
+| 15 | `TZ` | the machine's | Your time zone, for example `Europe/London` or `America/New_York`. |
+| 16 | `INTERVAL` | `30` | Seconds between checks. |
+| 17 | `SETTLE` | `20` | A notebook must be unchanged this many seconds before it's read, so a sync in progress is left alone. |
+| 18 | `QUIET` | `180` | A daily note must be unchanged this many seconds before it's written to, so it never writes over you while you're typing. |
+| 19 | `STATE` | `state.json` beside the script | Where it remembers what it has done. |
+
+## Your own template
+
+Copy [`template.md`](template.md) into your vault, change it however you like, and set `TEMPLATE` to its path inside the vault. These placeholders are filled in:
+
+| # | Placeholder | Becomes |
+|---|---|---|
+| 1 | `{{supernote}}` | The block of handwriting and pictures. Put it where you want it. Without it, the block goes after the heading (see 3f). |
+| 2 | `{{title}}` | The date in `TITLE_FORMAT`. |
+| 3 | `{{date}}` | The date as `2026-12-02`, handy for a `created:` property. |
+| 4 | `{{yesterday}}`, `{{tomorrow}}`, `{{last_year}}` | The names of those days' notes, ready to put in `[[ ]]`. |
+| 5 | `{{weather}}` | The weather line (empty if `LATITUDE`/`LONGITUDE` aren't set). |
+| 6 | `{{history}}` | Five "on this day in history" items. |
+
+Anything else in the template, such as frontmatter, headings, Bases or Dataview blocks, is copied as it is. Templater code (`<% … %>`) is **not** run, so take it out of the copy you give the script.
+
+**If you'd rather Obsidian made your daily notes:** the script only creates a note when the day doesn't have one yet. If your note already exists, for example because you open today's note in Obsidian each morning, the script just adds its block to it.
+
+## Things you might want to change in the code
+
+The script is meant to be read and changed. The parts most likely to need it are:
+
+| # | What | Where in `super_obsidian.py` |
+|---|---|---|
+| 1 | Dates in notebook names in some other form | `day_of()` |
+| 2 | Where the block goes in a note that has no markers yet | `put_section()` |
+| 3 | The weather line's look, or Fahrenheit and mph | `weather()` (Open-Meteo takes `&temperature_unit=fahrenheit&wind_speed_unit=mph`) |
+| 4 | History in another language | `history()`: change `en.wikipedia.org` to `de.`, `fr.`, `ja.` and so on |
+| 5 | How lines are joined into paragraphs | `reflow()` |
+| 6 | Picture names or size | `png()` and the `name = …` line in `once()` |
+| 7 | Other or newer Supernote models | `SIZES` (page size per `APPLY_EQUIPMENT` code). Anything unknown is treated as a Manta. |
+
 ## Credits
 
 - **Ratta / Supernote** for the Private Cloud and for storing recognised text inside the file, which makes all of this possible.
@@ -252,3 +322,7 @@ My vault's main copy is on the NAS, and Syncthing keeps it in step with my lapto
 - **[Open-Meteo](https://open-meteo.com/)** for weather and **Wikipedia's *On this day* feed** for the history items.
 
 If you build your own version, or find a format change on newer firmware, I'd like to hear about it. Open an issue.
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).
