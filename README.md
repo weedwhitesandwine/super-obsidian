@@ -4,6 +4,14 @@ I handwrite my daily notes on a Supernote (a Manta and a Nomad). A few seconds a
 
 This page explains how it works. The first part is the overview. The rest is the detail, if you want to build the same thing. The script is in this repo too, ready to use: see [Set it up yourself](#set-it-up-yourself).
 
+## Quickest way: let your AI agent do it
+
+If you use an AI coding agent (Claude Code, Codex, Cursor and so on), you don't need to read the rest of this page. Open the agent on the machine that will run the script and paste this:
+
+> Set up https://github.com/weedwhitesandwine/super-obsidian for me. Read its README first. Ask me where my Obsidian vault is, how my Supernote notebooks get onto this machine, how my daily notes are named, my time zone and whether I want weather. Then test it on a copy of a few notebooks in a throwaway vault, show me the result, and only then point it at my real vault and leave it running.
+
+The README has everything the agent needs: every setting, the template placeholders, and which part of the code to change for anything unusual. What it can't do for you is the tablet side: making the `Daily` folder and creating your notebooks with real-time recognition switched on (see [section 1](#1-the-notebooks-on-the-tablet)).
+
 ---
 
 ## The short version
