@@ -16,7 +16,7 @@ The work is done by one small script in this repo. All it needs is a folder of y
 
 There's no server, no Docker and nothing to host. The catch is that your daily notes only update while that computer is on and awake. If it's off, they catch up when it's back on. *I haven't run this route myself, but the script doesn't care where the files come from.*
 
-**The self-hosted way (what I do):** Supernote's own Private Cloud on a home NAS, with the script running beside it. Nothing goes through the internet and the notes update day and night. It's a lot more to set up, though: several Docker containers, a database and an email account for sign-up. It's only worth it if you already run a NAS or home server and want your notes kept off other people's clouds. [The short version](#the-short-version) below describes my setup.
+**The self-hosted way (what I do):** Supernote's own Private Cloud on a home NAS, with the script running beside it. Nothing goes through the internet and the notes update day and night. It's a lot more to set up, though: several Docker containers, a database and an email account for sign-up. It's only worth it if you already run a NAS or home server and want your notes kept off other people's clouds. [How my setup works](#how-my-setup-works) describes it.
 
 ## Quickest way: let your AI agent do it
 
@@ -28,9 +28,9 @@ The README has everything the agent needs: every setting, the template placehold
 
 ---
 
-## The short version
+## How my setup works
 
-This is my own setup, the self-hosted way.
+The self-hosted way, in short.
 
 
 1. **On the tablet** I write in an ordinary notebook in a folder called `Daily`. I make it a *real-time recognition* notebook, so the tablet turns my handwriting into text as I write and saves that text inside the `.note` file.
